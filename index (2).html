@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>豆包AI聊天</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Microsoft Yahei", sans-serif;
+    }
+    body {
+      background-color: #f5f5f5;
+      padding: 20px;
+    }
+    .chat-container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .chat-header {
+      background-color: #409eff;
+      color: white;
+      padding: 15px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .chat-content {
+      height: 600px;
+      padding: 20px;
+      overflow-y: auto;
+      background-color: #f9f9f9;
+    }
+    .message {
+      margin-bottom: 20px;
+      display: flex;
+    }
+    .message.user {
+      justify-content: flex-end;
+    }
+    .message.ai {
+      justify-content: flex-start;
+    }
+    .message-content {
+      max-width: 70%;
+      padding: 10px 15px;
+      border-radius: 10px;
+      line-height: 1.5;
+    }
+    .user .message-content {
+      background-color: #409eff;
+      color: white;
+      border-bottom-right-radius: 0;
+    }
+    .ai .message-content {
+      background-color: white;
+      border: 1px solid #e5e5e5;
+      border-bottom-left-radius: 0;
+    }
+    .chat-input {
+      display: flex;
+      padding: 20px;
+      border-top: 1px solid #e5e5e5;
+    }
+    #message-input {
+      flex: 1;
+      padding: 12px 15px;
+      border: 1px solid #e5e5e5;
+      border-radius: 25px;
+      outline: none;
+      font-size: 14px;
+      resize: none;
+      height: 50px;
+    }
+    #send-btn {
+      margin-left: 10px;
+      padding: 0 20px;
+      background-color: #409eff;
+      color: white;
+      border: none;
+      border-radius: 25px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background-color 0.2s;
+    }
+    #send-btn:hover {
+      background-color: #337ecc;
+    }
+    #send-btn:disabled {
+      background-color: #b3d8ff;
+      cursor: not-allowed;
+    }
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255,255,255,.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s ease-in-out infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">豆包AI聊天</div>
+    <div class="chat-content" id="chat-content"></div>
+    <div class="chat-input">
+      <textarea id="message-input" placeholder="请输入您的问题..."></textarea>
+      <button id="send-btn">发送</button>
+    </div>
+  </div>
+
+  <script>
+    // DOM元素
+    const chatContent = document.getElementById('chat-content');
+    const messageInput = document.getElementById('message-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    // 后端接口地址（对应你的后端服务）
+    const API_URL = 'http://localhost:3000/api/chat';
+
+    // 发送消息
+    async function sendMessage() {
+      const message = messageInput.value.trim();
+      if (!message) return;
+
+      // 禁用发送按钮，防止重复提交
+      sendBtn.disabled = true;
+      sendBtn.innerHTML = '<div class="loading"></div>';
+
+      // 添加用户消息到聊天窗口
+      addMessageToChat(message, 'user');
+      messageInput.value = '';
+
+      try {
+        // 调用后端接口
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ message }),
+        });
+
+        if (!response.ok) {
+          throw new Error('请求失败');
+        }
+
+        const data = await response.json();
+        // 添加AI回复到聊天窗口
+        addMessageToChat(data.reply, 'ai');
+
+      } catch (error) {
+        addMessageToChat('抱歉，请求失败，请稍后重试！', 'ai');
+        console.error('请求错误：', error);
+      } finally {
+        // 恢复发送按钮
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '发送';
+        // 滚动到最新消息
+        chatContent.scrollTop = chatContent.scrollHeight;
+      }
+    }
+
+    // 添加消息到聊天窗口
+    function addMessageToChat(content, type) {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${type}`;
+      
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'message-content';
+      contentDiv.textContent = content;
+      
+      messageDiv.appendChild(contentDiv);
+      chatContent.appendChild(messageDiv);
+      
+      // 滚动到最新消息
+      chatContent.scrollTop = chatContent.scrollHeight;
+    }
+
+    // 绑定事件
+    sendBtn.addEventListener('click', sendMessage);
+    messageInput.addEventListener('keydown', (e) => {
+      // 按Enter发送（Shift+Enter换行）
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // 初始欢迎语
+    addMessageToChat('您好！我是豆包AI，请问有什么可以帮助您的？', 'ai');
+  </script>
+</body>
+</html>
